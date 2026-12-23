@@ -1,5 +1,3 @@
-import { NextRequest, NextResponse } from 'next/server';
-
 const TCGCSV_HEADERS = {
   'User-Agent': 'AbraPacks-FanSim/1.0.0',
   Accept: 'application/json',
@@ -28,6 +26,10 @@ interface CacheEntry<T> {
   expiresAt: number;
 }
 
+interface PagesFunctionContext {
+  request: Request;
+}
+
 const CACHE_TTL_MS = 24 * 60 * 60 * 1000; // 24 hours
 const groupsCache = new Map<number, CacheEntry<TcgcsvGroup[]>>();
 const artCache = new Map<string, CacheEntry<BoosterArtItem[]>>();
@@ -40,7 +42,6 @@ async function getCategoryGroups(categoryId: number): Promise<TcgcsvGroup[]> {
 
   const res = await fetch(`https://tcgcsv.com/tcgplayer/${categoryId}/groups`, {
     headers: TCGCSV_HEADERS,
-    next: { revalidate: 86400 },
   });
 
   if (!res.ok) return [];
@@ -114,7 +115,6 @@ function upgradeToHighRes(imageUrl: string): string {
 async function fetchGroupBoosterArt(categoryId: number, groupId: number): Promise<BoosterArtItem[]> {
   const res = await fetch(`https://tcgcsv.com/tcgplayer/${categoryId}/${groupId}/products`, {
     headers: TCGCSV_HEADERS,
-    next: { revalidate: 86400 },
   });
   if (!res.ok) return [];
 
@@ -167,9 +167,7 @@ async function lookupTcgdexSetMeta(
   setId: string,
 ): Promise<{ enName?: string; abbr?: string; isJapaneseOnly: boolean }> {
   try {
-    const enRes = await fetch(`https://api.tcgdex.net/v2/en/sets/${encodeURIComponent(setId)}`, {
-      next: { revalidate: 86400 },
-    });
+    const enRes = await fetch(`https://api.tcgdex.net/v2/en/sets/${encodeURIComponent(setId)}`);
     if (enRes.ok) {
       const data = (await enRes.json()) as {
         name?: string;
@@ -189,20 +187,32 @@ async function lookupTcgdexSetMeta(
   return { isJapaneseOnly: true };
 }
 
-export async function GET(request: NextRequest) {
-  const setId = request.nextUrl.searchParams.get('setId')?.trim();
-  const primaryLang = request.nextUrl.searchParams.get('primaryLang')?.trim() || 'pt';
+function jsonResponse(body: unknown, status = 200, headers: Record<string, string> = {}): Response {
+  return new Response(JSON.stringify(body), {
+    status,
+    headers: {
+      'Content-Type': 'application/json; charset=utf-8',
+      ...headers,
+    },
+  });
+}
+
+export async function onRequestGet(context: PagesFunctionContext): Promise<Response> {
+  const url = new URL(context.request.url);
+  const setId = url.searchParams.get('setId')?.trim();
+  const primaryLang = url.searchParams.get('primaryLang')?.trim() || 'pt';
 
   if (!setId) {
-    return NextResponse.json({ artworks: [] }, { status: 400 });
+    return jsonResponse({ artworks: [] }, 400);
   }
 
   const cacheKey = `${primaryLang}:${setId}`;
   const cached = artCache.get(cacheKey);
   if (cached && cached.expiresAt > Date.now()) {
-    return NextResponse.json(
+    return jsonResponse(
       { artworks: cached.data },
-      { headers: { 'Cache-Control': 'public, s-maxage=86400, stale-while-revalidate=604800' } },
+      200,
+      { 'Cache-Control': 'public, s-maxage=86400, stale-while-revalidate=604800' },
     );
   }
 
@@ -224,11 +234,12 @@ export async function GET(request: NextRequest) {
 
     artCache.set(cacheKey, { data: artworks, expiresAt: Date.now() + CACHE_TTL_MS });
 
-    return NextResponse.json(
+    return jsonResponse(
       { artworks },
-      { headers: { 'Cache-Control': 'public, s-maxage=86400, stale-while-revalidate=604800' } },
+      200,
+      { 'Cache-Control': 'public, s-maxage=86400, stale-while-revalidate=604800' },
     );
   } catch {
-    return NextResponse.json({ artworks: [] });
+    return jsonResponse({ artworks: [] });
   }
 }
