@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <defs>
+    <clipPath id="pokeball-clip">
+      <circle cx="32" cy="32" r="28" />
+    </clipPath>
+  </defs>
+  <!-- White base (bottom half of Pokéball) -->
+  <circle cx="32" cy="32" r="28" fill="#ffffff" />
+  <!-- Red top half + black center band clipped cleanly inside -->
+  <g clip-path="url(#pokeball-clip)">
+    <rect x="0" y="0" width="64" height="32" fill="#ef4444" />
+    <rect x="0" y="29" width="64" height="6" fill="#111827" />
+  </g>
+  <!-- Outer border -->
+  <circle cx="32" cy="32" r="28" fill="none" stroke="#111827" stroke-width="4" />
+  <!-- Center button -->
+  <circle cx="32" cy="32" r="10" fill="#111827" />
+  <circle cx="32" cy="32" r="6" fill="#ffffff" />
+</svg>
