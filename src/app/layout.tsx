@@ -28,7 +28,7 @@ const jetbrainsMono = JetBrains_Mono({
 });
 
 export const metadata: Metadata = {
-  title: 'AbraPacks — Simulador de Booster Pokémon TCG (Fan Project)',
+  title: 'AbraPacks',
   description:
     'Simulador interativo de abertura de boosters de Pokémon TCG com cartas holográficas 3D, fichário temático e preços em reais via TCGdex e Frankfurter v2.',
   icons: {
