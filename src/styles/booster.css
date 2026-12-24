@@ -425,17 +425,6 @@
   padding: 8px 6px;
 }
 
-.booster-tagline {
-  font-size: 12px;
-  font-weight: 700;
-  letter-spacing: 0.14em;
-  text-transform: uppercase;
-  color: rgba(255, 255, 255, 0.85);
-  background: linear-gradient(90deg, transparent, rgba(0, 0, 0, 0.45), transparent);
-  padding: 5px 18px;
-  border-radius: 999px;
-}
-
 .booster-footer-meta {
   position: relative;
   z-index: 4;
@@ -618,11 +607,6 @@
 
   .booster-title-fallback {
     font-size: 22px;
-  }
-
-  .booster-tagline {
-    font-size: 10.5px;
-    padding: 4px 14px;
   }
 
   .booster-footer-meta {

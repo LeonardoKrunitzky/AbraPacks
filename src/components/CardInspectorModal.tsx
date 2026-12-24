@@ -409,10 +409,6 @@ export function CardInspectorModal({ card, rates, fromBinder = false, onClose }:
                   <span className="inspector-price-orig">
                     {formatOriginalCurrency(card.price.originalAmount, card.price.originalCurrency)}
                   </span>
-                  <span className="inspector-price-src">
-                    {card.price.source === 'tcgplayer' ? 'TCGplayer' : 'Cardmarket'} •{' '}
-                    {rates.source === 'frankfurter-v2' ? 'Frankfurter v2' : 'Câmbio est.'}
-                  </span>
                 </div>
               )}
             </div>

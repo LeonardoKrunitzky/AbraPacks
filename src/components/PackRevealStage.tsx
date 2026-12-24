@@ -1,7 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Eye, Globe, Layers, RotateCcw, Sparkles, TrendingUp, Zap } from 'lucide-react';
+import { Eye, Globe, Layers, RotateCcw, Shuffle, Sparkles, TrendingUp, Zap } from 'lucide-react';
 import type { AppLanguage, ExchangeRates, PulledCard } from '../types/pokemon';
 import { foilLabel, languageFullName } from '../services/tcgdex';
 import { convertPriceToBrl, formatBrl, formatOriginalCurrency } from '../services/pricing';
@@ -11,6 +11,8 @@ import { PokemonCard } from './PokemonCard';
 interface PackRevealStageProps {
   cards: PulledCard[];
   isGodPack: boolean;
+  isRandomMode: boolean;
+  expansionName?: string;
   preferredLang: AppLanguage;
   resolvedLang: AppLanguage;
   usedFallback: boolean;
@@ -23,6 +25,8 @@ interface PackRevealStageProps {
 export function PackRevealStage({
   cards,
   isGodPack,
+  isRandomMode,
+  expansionName,
   preferredLang,
   resolvedLang,
   usedFallback,
@@ -124,15 +128,7 @@ export function PackRevealStage({
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [mode, slideCurrentToBack]);
 
-  const fallbackBanner = usedFallback ? (
-    <div className="fallback-lang-banner">
-      <Globe size={14} />
-      <span>
-        Booster indisponível em {languageFullName(preferredLang)} — aberto automaticamente em{' '}
-        <strong>{languageFullName(resolvedLang)}</strong>
-      </span>
-    </div>
-  ) : null;
+
 
   if (mode === 'stack' && currentCard) {
     return (
@@ -144,8 +140,6 @@ export function PackRevealStage({
             <Zap size={16} />
           </div>
         )}
-
-        {fallbackBanner}
 
         <div className="stack-stage">
           <div className="stack-progress-bar" aria-label={`Carta ${currentIndex + 1} de ${cards.length}`}>
@@ -301,12 +295,11 @@ export function PackRevealStage({
         </div>
       )}
 
-      {fallbackBanner}
-
       <div className="summary-header">
         <div className="summary-title-group">
           <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
             <h2>Resumo do Booster</h2>
+            {expansionName && <span className="rarity-pill">{expansionName}</span>}
             {packTotalBrl > 0 && (
               <span className="rarity-pill rarity-pill--price">
                 <TrendingUp size={13} />
@@ -327,8 +320,8 @@ export function PackRevealStage({
             <span>Trocar Expansão</span>
           </button>
           <button type="button" className="primary-action-btn" onClick={onOpenAnother}>
-            <Sparkles size={16} />
-            <span>Abrir Outro Booster</span>
+            {isRandomMode ? <Shuffle size={16} /> : <Sparkles size={16} />}
+            <span>{isRandomMode ? 'Próximo Booster Aleatório' : 'Abrir Outro Booster'}</span>
           </button>
         </div>
       </div>

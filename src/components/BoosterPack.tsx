@@ -278,8 +278,6 @@ export function BoosterPack({
                 ) : (
                   <div className="booster-title-fallback">{expansion.name}</div>
                 )}
-
-                <div className="booster-tagline">{expansion.theme.tagline}</div>
               </div>
 
               <div className="booster-footer-meta">

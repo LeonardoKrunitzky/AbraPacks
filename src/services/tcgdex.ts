@@ -22,7 +22,6 @@ const FEATURED_THEMES: Record<string, SetTheme> = {
     secondary: '#ffd166',
     glow: 'rgba(255, 71, 87, 0.45)',
     packBg: 'linear-gradient(155deg, #2b0f1b 0%, #7a142c 38%, #c92a42 68%, #260d18 100%)',
-    tagline: 'Clássicos de Kanto',
   },
   'sv08.5': {
     id: 'sv08.5',
@@ -30,7 +29,6 @@ const FEATURED_THEMES: Record<string, SetTheme> = {
     secondary: '#38bdf8',
     glow: 'rgba(192, 132, 252, 0.48)',
     packBg: 'linear-gradient(155deg, #1b1035 0%, #5b21b6 38%, #0ea5e9 74%, #1e1138 100%)',
-    tagline: 'Cristais Terastal',
   },
   'me01': {
     id: 'me01',
@@ -38,7 +36,6 @@ const FEATURED_THEMES: Record<string, SetTheme> = {
     secondary: '#f43f5e',
     glow: 'rgba(34, 211, 238, 0.45)',
     packBg: 'linear-gradient(155deg, #0b1c2c 0%, #0e7490 42%, #be123c 78%, #0f172a 100%)',
-    tagline: 'Era Megaevolução',
   },
   'me02.5': {
     id: 'me02.5',
@@ -46,7 +43,6 @@ const FEATURED_THEMES: Record<string, SetTheme> = {
     secondary: '#ec4899',
     glow: 'rgba(245, 158, 11, 0.46)',
     packBg: 'linear-gradient(155deg, #221407 0%, #b45309 40%, #9d174d 78%, #180c14 100%)',
-    tagline: 'Heróis Excelsos',
   },
   'swsh12.5': {
     id: 'swsh12.5',
@@ -54,7 +50,6 @@ const FEATURED_THEMES: Record<string, SetTheme> = {
     secondary: '#818cf8',
     glow: 'rgba(251, 191, 36, 0.45)',
     packBg: 'linear-gradient(155deg, #1c1408 0%, #92400e 38%, #4338ca 75%, #111026 100%)',
-    tagline: 'Galeria de Galar',
   },
   'base1': {
     id: 'base1',
@@ -62,7 +57,6 @@ const FEATURED_THEMES: Record<string, SetTheme> = {
     secondary: '#3b82f6',
     glow: 'rgba(250, 204, 21, 0.46)',
     packBg: 'linear-gradient(155deg, #1e1805 0%, #a16207 40%, #1d4ed8 76%, #0b1630 100%)',
-    tagline: 'Clássico 1999 • EN',
   },
   'SV8a': {
     id: 'SV8a',
@@ -70,7 +64,6 @@ const FEATURED_THEMES: Record<string, SetTheme> = {
     secondary: '#38bdf8',
     glow: 'rgba(232, 121, 249, 0.46)',
     packBg: 'linear-gradient(155deg, #1d0c2e 0%, #86198f 40%, #0284c7 78%, #10162b 100%)',
-    tagline: 'Terastal Festival • JP',
   },
   'S12a': {
     id: 'S12a',
@@ -78,7 +71,6 @@ const FEATURED_THEMES: Record<string, SetTheme> = {
     secondary: '#a855f7',
     glow: 'rgba(251, 191, 36, 0.45)',
     packBg: 'linear-gradient(155deg, #1b1407 0%, #b45309 38%, #6d28d9 78%, #0e0a1f 100%)',
-    tagline: 'VSTAR Universe • JP',
   },
   'SV2a': {
     id: 'SV2a',
@@ -86,7 +78,6 @@ const FEATURED_THEMES: Record<string, SetTheme> = {
     secondary: '#fde047',
     glow: 'rgba(251, 113, 133, 0.45)',
     packBg: 'linear-gradient(155deg, #290e19 0%, #be123c 42%, #ca8a04 78%, #1a0b12 100%)',
-    tagline: 'Pokémon 151 • JP',
   },
   'SV4a': {
     id: 'SV4a',
@@ -94,7 +85,6 @@ const FEATURED_THEMES: Record<string, SetTheme> = {
     secondary: '#f472b6',
     glow: 'rgba(45, 212, 191, 0.44)',
     packBg: 'linear-gradient(155deg, #062120 0%, #0f766e 42%, #be185d 78%, #120b1f 100%)',
-    tagline: 'Shiny Treasure ex • JP',
   },
   'sv04.5': {
     id: 'sv04.5',
@@ -102,7 +92,6 @@ const FEATURED_THEMES: Record<string, SetTheme> = {
     secondary: '#a78bfa',
     glow: 'rgba(52, 211, 153, 0.45)',
     packBg: 'linear-gradient(155deg, #06211e 0%, #0f766e 40%, #6d28d9 76%, #0c1326 100%)',
-    tagline: 'Brilhantes de Paldea',
   },
   'sv03': {
     id: 'sv03',
@@ -110,7 +99,6 @@ const FEATURED_THEMES: Record<string, SetTheme> = {
     secondary: '#ef4444',
     glow: 'rgba(251, 146, 60, 0.46)',
     packBg: 'linear-gradient(155deg, #1f0e08 0%, #9a3412 42%, #dc2626 75%, #1c0b09 100%)',
-    tagline: 'Chamas de Obsidiana',
   },
   'sv06': {
     id: 'sv06',
@@ -118,7 +106,6 @@ const FEATURED_THEMES: Record<string, SetTheme> = {
     secondary: '#fb7185',
     glow: 'rgba(45, 212, 191, 0.42)',
     packBg: 'linear-gradient(155deg, #0b1f22 0%, #115e59 42%, #be123c 78%, #140f1d 100%)',
-    tagline: 'Mistério de Kitakami',
   },
   'swsh7': {
     id: 'swsh7',
@@ -126,7 +113,6 @@ const FEATURED_THEMES: Record<string, SetTheme> = {
     secondary: '#4ade80',
     glow: 'rgba(56, 189, 248, 0.44)',
     packBg: 'linear-gradient(155deg, #091c2b 0%, #0369a1 42%, #15803d 76%, #0a1924 100%)',
-    tagline: 'Dragões dos Céus',
   },
   'sv01': {
     id: 'sv01',
@@ -134,7 +120,6 @@ const FEATURED_THEMES: Record<string, SetTheme> = {
     secondary: '#8b5cf6',
     glow: 'rgba(244, 63, 94, 0.44)',
     packBg: 'linear-gradient(155deg, #240c1a 0%, #be123c 42%, #6d28d9 78%, #120b24 100%)',
-    tagline: 'Início em Paldea',
   },
 };
 
@@ -159,7 +144,7 @@ const FEATURED_ORDER = [
 // Sets that exist as empty stubs in PT on TCGdex and should advertise EN as primary
 const KNOWN_EMPTY_PT_SETS = new Set(['base1', 'base2', 'base3', 'base4', 'base5', 'gym1', 'gym2']);
 
-const FALLBACK_PALETTES: Array<Omit<SetTheme, 'id' | 'tagline'>> = [
+const FALLBACK_PALETTES: Array<Omit<SetTheme, 'id'>> = [
   {
     accent: '#60a5fa',
     secondary: '#a855f7',
@@ -203,7 +188,6 @@ export function getSetTheme(setId?: string): SetTheme {
   return {
     id: safeId,
     ...palette,
-    tagline: 'Simulador Fan-Made',
   };
 }
 

@@ -32,7 +32,6 @@ export interface SetTheme {
   secondary: string;
   glow: string;
   packBg: string;
-  tagline: string;
 }
 
 export interface ExpansionSummary {

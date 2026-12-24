@@ -1,7 +1,7 @@
 'use client';
 
-import { useCallback, useEffect, useMemo, useState } from 'react';
-import { BookOpen, Calendar, ChevronDown, Layers, Volume2, VolumeX } from 'lucide-react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { BookOpen, Calendar, ChevronDown, Layers, Shuffle, Volume2, VolumeX } from 'lucide-react';
 import type { AppLanguage, ExchangeRates, ExpansionSummary, PulledCard } from '../types/pokemon';
 import { fetchExpansions, generateBoosterPack, languageBadgeLabel } from '../services/tcgdex';
 import { formatBrl, getDefaultExchangeRates, getExchangeRates } from '../services/pricing';
@@ -18,6 +18,14 @@ import { ExpansionPickerModal } from './ExpansionPickerModal';
 type ViewTab = 'open' | 'binder';
 type PackStage = 'sealed' | 'tearing' | 'revealed';
 
+function pickRandomExpansionId(list: ExpansionSummary[], excludeId?: string): string | null {
+  if (list.length === 0) return null;
+  if (list.length === 1) return list[0].id;
+  const candidates = excludeId ? list.filter((s) => s.id !== excludeId) : list;
+  const pool = candidates.length > 0 ? candidates : list;
+  return pool[Math.floor(Math.random() * pool.length)].id;
+}
+
 export function PokeVaultApp() {
   const [lang, setLang] = useState<AppLanguage>('pt');
   const [soundEnabled, setSoundEnabled] = useState(true);
@@ -27,10 +35,16 @@ export function PokeVaultApp() {
 
   const [rates, setRates] = useState<ExchangeRates>(getDefaultExchangeRates);
   const [expansions, setExpansions] = useState<ExpansionSummary[]>([]);
-  const [selectedSetId, setSelectedSetId] = useState<string>('sv03.5');
+  const [selectedSetId, setSelectedSetId] = useState<string>('');
+  const [isRandomMode, setIsRandomMode] = useState(true);
+  const isRandomModeRef = useRef(true);
   const [loadedLang, setLoadedLang] = useState<AppLanguage | null>(null);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const loadingSets = loadedLang !== lang;
+
+  useEffect(() => {
+    isRandomModeRef.current = isRandomMode;
+  }, [isRandomMode]);
 
   const [packStage, setPackStage] = useState<PackStage>('sealed');
   const [isGeneratingPack, setIsGeneratingPack] = useState(false);
@@ -89,7 +103,11 @@ export function PokeVaultApp() {
         setExpansions(list);
         setErrorMsg(null);
         if (list.length > 0) {
-          setSelectedSetId((prev) => (list.some((s) => s.id === prev) ? prev : list[0].id));
+          if (isRandomModeRef.current) {
+            setSelectedSetId((prev) => pickRandomExpansionId(list, prev) ?? list[0].id);
+          } else {
+            setSelectedSetId((prev) => (list.some((s) => s.id === prev) ? prev : list[0].id));
+          }
         }
       })
       .catch((err) => {
@@ -152,17 +170,40 @@ export function PokeVaultApp() {
   }, [selectedExpansion, isGeneratingPack, lang, recordPack]);
 
   const handleOpenAnother = useCallback(async () => {
+    if (isRandomMode) {
+      setSelectedSetId((prev) => pickRandomExpansionId(expansions, prev) ?? prev);
+      setPackStage('sealed');
+      setErrorMsg(null);
+      return;
+    }
+
     setPackStage('sealed');
     window.setTimeout(() => {
       void handleOpenPack();
     }, 120);
-  }, [handleOpenPack]);
+  }, [isRandomMode, expansions, handleOpenPack]);
 
-  const handleSelectExpansion = (id: string) => {
+  const handleSelectExpansion = useCallback((id: string) => {
+    setIsRandomMode(false);
     setSelectedSetId(id);
     setPackStage('sealed');
     setErrorMsg(null);
-  };
+  }, []);
+
+  const handleSelectRandom = useCallback(() => {
+    setIsRandomMode(true);
+    setSelectedSetId((prev) => pickRandomExpansionId(expansions, prev) ?? prev);
+    setPackStage('sealed');
+    setErrorMsg(null);
+  }, [expansions]);
+
+  const handleBackToPack = useCallback(() => {
+    if (isRandomMode) {
+      setSelectedSetId((prev) => pickRandomExpansionId(expansions, prev) ?? prev);
+    }
+    setPackStage('sealed');
+    setPickerOpen(true);
+  }, [isRandomMode, expansions]);
 
   const handleChangeLang = (nextLang: AppLanguage) => {
     if (nextLang === lang) return;
@@ -257,6 +298,15 @@ export function PokeVaultApp() {
                         >
                           {languageBadgeLabel(selectedExpansion.primaryLang)}
                         </span>
+                        {isRandomMode && (
+                          <span
+                            className="random-mode-pill"
+                            title="Modo aleatório ativo: escolhe um novo booster após cada pack"
+                          >
+                            <Shuffle size={11} />
+                            <span>Aleatório</span>
+                          </span>
+                        )}
                       </div>
                       <span className="selected-expansion-meta">
                         {selectedExpansion.releaseYear} • {selectedExpansion.id.toUpperCase()} •{' '}
@@ -265,15 +315,30 @@ export function PokeVaultApp() {
                     </div>
                   </div>
 
-                  <button
-                    type="button"
-                    className="choose-booster-btn"
-                    onClick={() => setPickerOpen(true)}
-                  >
-                    <Calendar size={16} />
-                    <span>Escolher Booster</span>
-                    <ChevronDown size={15} />
-                  </button>
+                  <div className="selected-expansion-actions">
+                    {isRandomMode && (
+                      <button
+                        type="button"
+                        className="reroll-booster-btn"
+                        onClick={handleSelectRandom}
+                        disabled={isGeneratingPack || packStage === 'tearing'}
+                        title="Sortear outro booster aleatório"
+                      >
+                        <Shuffle size={15} />
+                        <span>Sortear Outro</span>
+                      </button>
+                    )}
+
+                    <button
+                      type="button"
+                      className="choose-booster-btn"
+                      onClick={() => setPickerOpen(true)}
+                    >
+                      <Calendar size={16} />
+                      <span>Escolher Booster</span>
+                      <ChevronDown size={15} />
+                    </button>
+                  </div>
                 </section>
               )}
 
@@ -287,16 +352,15 @@ export function PokeVaultApp() {
                   key={packSessionKey}
                   cards={currentPack}
                   isGodPack={currentIsGodPack}
+                  isRandomMode={isRandomMode}
+                  expansionName={currentPack[0]?.setName ?? selectedExpansion.name}
                   preferredLang={lang}
                   resolvedLang={currentResolvedLang}
                   usedFallback={currentUsedFallback}
                   rates={rates}
                   onInspectCard={(c) => handleInspectCard(c, false)}
                   onOpenAnother={handleOpenAnother}
-                  onBackToPack={() => {
-                    setPackStage('sealed');
-                    setPickerOpen(true);
-                  }}
+                  onBackToPack={handleBackToPack}
                 />
               ) : (
                 <BoosterPack
@@ -361,9 +425,11 @@ export function PokeVaultApp() {
         open={pickerOpen}
         expansions={expansions}
         selectedSetId={selectedExpansion?.id ?? selectedSetId}
+        isRandomMode={isRandomMode}
         lang={lang}
         loading={loadingSets}
         onSelectExpansion={handleSelectExpansion}
+        onSelectRandom={handleSelectRandom}
         onChangeLang={handleChangeLang}
         onClose={() => setPickerOpen(false)}
       />

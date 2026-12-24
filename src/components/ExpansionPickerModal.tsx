@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useMemo, useState } from 'react';
-import { Calendar, Check, Globe, Search, X } from 'lucide-react';
+import { Calendar, Check, Globe, Search, Shuffle, X } from 'lucide-react';
 import type { AppLanguage, ExpansionSummary } from '../types/pokemon';
 import { languageBadgeLabel } from '../services/tcgdex';
 
@@ -9,9 +9,11 @@ interface ExpansionPickerModalProps {
   open: boolean;
   expansions: ExpansionSummary[];
   selectedSetId: string;
+  isRandomMode: boolean;
   lang: AppLanguage;
   loading: boolean;
   onSelectExpansion: (id: string) => void;
+  onSelectRandom: () => void;
   onChangeLang: (lang: AppLanguage) => void;
   onClose: () => void;
 }
@@ -36,9 +38,11 @@ export function ExpansionPickerModal({
   open,
   expansions,
   selectedSetId,
+  isRandomMode,
   lang,
   loading,
   onSelectExpansion,
+  onSelectRandom,
   onChangeLang,
   onClose,
 }: ExpansionPickerModalProps) {
@@ -94,6 +98,13 @@ export function ExpansionPickerModal({
     () => groupedByYear.reduce((acc, [, items]) => acc + items.length, 0),
     [groupedByYear],
   );
+
+  const showRandomOption = useMemo(() => {
+    if (expansions.length === 0) return false;
+    const q = search.trim().toLowerCase();
+    if (!q) return true;
+    return 'aleatorio aleatório booster random surpresa sortear automatico automático'.includes(q);
+  }, [expansions.length, search]);
 
   if (!open) return null;
 
@@ -199,22 +210,60 @@ export function ExpansionPickerModal({
               <div className="pokeball-spinner" />
               <span>Carregando edições em {languageBadgeLabel(lang)}...</span>
             </div>
-          ) : groupedByYear.length === 0 ? (
+          ) : !showRandomOption && groupedByYear.length === 0 ? (
             <div className="empty-binder" style={{ padding: '44px 20px' }}>
               <h3>Nenhuma coleção encontrada</h3>
               <p>Tente outro termo de busca ou selecione &ldquo;Todos&rdquo; nos anos acima.</p>
             </div>
           ) : (
             <div className="years-timeline">
-              <div className="years-summary-note">
-                <span>
-                  Exibindo <strong>{totalMatching}</strong>{' '}
-                  {totalMatching === 1 ? 'coleção disponível' : 'coleções disponíveis'} em{' '}
-                  <strong>
-                    {lang === 'pt' ? 'Português (PT-BR)' : lang === 'en' ? 'Inglês (EN)' : 'Japonês (JP)'}
-                  </strong>
-                </span>
-              </div>
+              {showRandomOption && (
+                <button
+                  type="button"
+                  className={`random-edition-card ${isRandomMode ? 'is-selected' : ''}`}
+                  onClick={() => {
+                    onSelectRandom();
+                    onClose();
+                  }}
+                >
+                  <div className="random-edition-icon" aria-hidden="true">
+                    <Shuffle size={22} />
+                  </div>
+
+                  <div className="random-edition-info">
+                    <div className="random-edition-title-row">
+                      <span className="random-edition-name">Aleatório</span>
+                      <span className="random-edition-badge">AUTO</span>
+                    </div>
+                    <span className="random-edition-desc">
+                      Escolhe automaticamente um novo booster aleatório em {languageBadgeLabel(lang)} depois que você termina um pack
+                    </span>
+                  </div>
+
+                  <div className="random-edition-right">
+                    <span className="random-edition-pool">
+                      {expansions.length} {expansions.length === 1 ? 'edição' : 'edições'}
+                    </span>
+                    {isRandomMode && (
+                      <span className="edition-selected-check" aria-label="Modo aleatório selecionado">
+                        <Check size={12} strokeWidth={3} />
+                      </span>
+                    )}
+                  </div>
+                </button>
+              )}
+
+              {groupedByYear.length > 0 && (
+                <div className="years-summary-note">
+                  <span>
+                    Exibindo <strong>{totalMatching}</strong>{' '}
+                    {totalMatching === 1 ? 'coleção disponível' : 'coleções disponíveis'} em{' '}
+                    <strong>
+                      {lang === 'pt' ? 'Português (PT-BR)' : lang === 'en' ? 'Inglês (EN)' : 'Japonês (JP)'}
+                    </strong>
+                  </span>
+                </div>
+              )}
 
               {groupedByYear.map(([year, items]) => (
                 <section key={year} className="year-group" aria-label={`Coleções de ${year}`}>
@@ -230,7 +279,7 @@ export function ExpansionPickerModal({
 
                   <div className="editions-grid">
                     {items.map((exp) => {
-                      const isSelected = exp.id === selectedSetId;
+                      const isSelected = !isRandomMode && exp.id === selectedSetId;
                       const monthLabel = formatReleaseMonth(exp.releaseDate);
                       return (
                         <button
