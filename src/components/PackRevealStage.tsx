@@ -1,9 +1,9 @@
 'use client';
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Eye, Globe, Layers, RotateCcw, Shuffle, Sparkles, TrendingUp, Zap } from 'lucide-react';
-import type { AppLanguage, ExchangeRates, PulledCard } from '../types/pokemon';
-import { foilLabel, languageFullName } from '../services/tcgdex';
+import { Eye, Layers, RotateCcw, Shuffle, Sparkles, TrendingUp, Zap } from 'lucide-react';
+import type { ExchangeRates, PulledCard } from '../types/pokemon';
+import { foilLabel } from '../services/tcgdex';
 import { convertPriceToBrl, formatBrl, formatOriginalCurrency } from '../services/pricing';
 import { soundEngine } from '../utils/sound';
 import { PokemonCard } from './PokemonCard';
@@ -13,9 +13,6 @@ interface PackRevealStageProps {
   isGodPack: boolean;
   isRandomMode: boolean;
   expansionName?: string;
-  preferredLang: AppLanguage;
-  resolvedLang: AppLanguage;
-  usedFallback: boolean;
   rates: ExchangeRates;
   onInspectCard: (card: PulledCard) => void;
   onOpenAnother: () => void;
@@ -27,9 +24,6 @@ export function PackRevealStage({
   isGodPack,
   isRandomMode,
   expansionName,
-  preferredLang,
-  resolvedLang,
-  usedFallback,
   rates,
   onInspectCard,
   onOpenAnother,
@@ -38,7 +32,7 @@ export function PackRevealStage({
   const [mode, setMode] = useState<'stack' | 'summary'>('stack');
   const [currentIndex, setCurrentIndex] = useState(0);
   const [slidingIndex, setSlidingIndex] = useState<number | null>(null);
-  const touchStartX = useRef<number | null>(null);
+  const touchStartRef = useRef<{ x: number; y: number } | null>(null);
   const slideTimersRef = useRef<number[]>([]);
 
   const currentCard = cards[currentIndex];
@@ -119,6 +113,11 @@ export function PackRevealStage({
   useEffect(() => {
     if (mode !== 'stack') return;
     const onKeyDown = (e: KeyboardEvent) => {
+      if (document.querySelector('[aria-modal="true"]')) return;
+      const target = e.target as HTMLElement | null;
+      if (target?.closest('button, a, input, textarea, select, [role="button"], [contenteditable="true"]')) {
+        return;
+      }
       if (e.key === ' ' || e.key === 'Enter' || e.key === 'ArrowRight') {
         e.preventDefault();
         slideCurrentToBack();
@@ -158,14 +157,16 @@ export function PackRevealStage({
           <div
             className="pack-deck-stage"
             onTouchStart={(e) => {
-              touchStartX.current = e.touches[0]?.clientX ?? null;
+              const t = e.touches[0];
+              touchStartRef.current = t ? { x: t.clientX, y: t.clientY } : null;
             }}
             onTouchEnd={(e) => {
-              if (touchStartX.current === null) return;
-              const endX = e.changedTouches[0]?.clientX ?? touchStartX.current;
-              const delta = endX - touchStartX.current;
-              touchStartX.current = null;
-              if (Math.abs(delta) >= 40) {
+              if (!touchStartRef.current) return;
+              const t = e.changedTouches[0];
+              const deltaX = (t?.clientX ?? touchStartRef.current.x) - touchStartRef.current.x;
+              const deltaY = (t?.clientY ?? touchStartRef.current.y) - touchStartRef.current.y;
+              touchStartRef.current = null;
+              if (Math.abs(deltaX) >= 40 && Math.abs(deltaX) > Math.abs(deltaY)) {
                 slideCurrentToBack();
               }
             }}
@@ -246,11 +247,6 @@ export function PackRevealStage({
                 {currentIndex + 1} / {cards.length}
               </span>
             </div>
-            <span className="stack-slide-hint">
-              {remainingAfterCurrent > 0
-                ? `Toque na carta para passá-la para trás do bolo (${remainingAfterCurrent} ${remainingAfterCurrent === 1 ? 'restante' : 'restantes'})`
-                : 'Última carta do booster! Toque para ver o resumo completo'}
-            </span>
           </div>
 
           <div className="stack-actions">

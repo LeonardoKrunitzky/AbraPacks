@@ -31,25 +31,44 @@ interface PagesFunctionContext {
 }
 
 const CACHE_TTL_MS = 24 * 60 * 60 * 1000; // 24 hours
+const MAX_ART_CACHE_ENTRIES = 500;
 const groupsCache = new Map<number, CacheEntry<TcgcsvGroup[]>>();
 const artCache = new Map<string, CacheEntry<BoosterArtItem[]>>();
 
-async function getCategoryGroups(categoryId: number): Promise<TcgcsvGroup[]> {
+function setBoundedArtCache(key: string, data: BoosterArtItem[]): void {
+  if (artCache.size >= MAX_ART_CACHE_ENTRIES && !artCache.has(key)) {
+    const oldestKey = artCache.keys().next().value;
+    if (oldestKey !== undefined) {
+      artCache.delete(oldestKey);
+    }
+  }
+  artCache.set(key, { data, expiresAt: Date.now() + CACHE_TTL_MS });
+}
+
+async function getCategoryGroups(
+  categoryId: number,
+): Promise<{ groups: TcgcsvGroup[]; ok: boolean }> {
   const cached = groupsCache.get(categoryId);
   if (cached && cached.expiresAt > Date.now()) {
-    return cached.data;
+    return { groups: cached.data, ok: true };
   }
 
-  const res = await fetch(`https://tcgcsv.com/tcgplayer/${categoryId}/groups`, {
-    headers: TCGCSV_HEADERS,
-  });
+  try {
+    const res = await fetch(`https://tcgcsv.com/tcgplayer/${categoryId}/groups`, {
+      headers: TCGCSV_HEADERS,
+    });
 
-  if (!res.ok) return [];
-  const json = (await res.json()) as { results?: TcgcsvGroup[] };
-  const list = json.results ?? [];
+    if (!res.ok) return { groups: [], ok: false };
+    const json = (await res.json()) as { results?: TcgcsvGroup[] };
+    const list = json.results ?? [];
 
-  groupsCache.set(categoryId, { data: list, expiresAt: Date.now() + CACHE_TTL_MS });
-  return list;
+    if (list.length > 0) {
+      groupsCache.set(categoryId, { data: list, expiresAt: Date.now() + CACHE_TTL_MS });
+    }
+    return { groups: list, ok: true };
+  } catch {
+    return { groups: [], ok: false };
+  }
 }
 
 function normalizeText(value: string): string {
@@ -112,55 +131,62 @@ function upgradeToHighRes(imageUrl: string): string {
   return imageUrl.replace(/_200w\.(jpg|png|webp)$/i, '_in_1000x1000.jpg');
 }
 
-async function fetchGroupBoosterArt(categoryId: number, groupId: number): Promise<BoosterArtItem[]> {
-  const res = await fetch(`https://tcgcsv.com/tcgplayer/${categoryId}/${groupId}/products`, {
-    headers: TCGCSV_HEADERS,
-  });
-  if (!res.ok) return [];
+async function fetchGroupBoosterArt(
+  categoryId: number,
+  groupId: number,
+): Promise<{ items: BoosterArtItem[]; ok: boolean }> {
+  try {
+    const res = await fetch(`https://tcgcsv.com/tcgplayer/${categoryId}/${groupId}/products`, {
+      headers: TCGCSV_HEADERS,
+    });
+    if (!res.ok) return { items: [], ok: false };
 
-  const json = (await res.json()) as { results?: TcgcsvProduct[] };
-  const products = json.results ?? [];
+    const json = (await res.json()) as { results?: TcgcsvProduct[] };
+    const products = json.results ?? [];
 
-  // Primary filter: individual booster packs
-  let packs = products.filter(
-    (p) =>
-      Boolean(p.imageUrl) &&
-      /booster pack/i.test(p.name) &&
-      !EXCLUDE_PACK_REGEX.test(p.name),
-  );
-
-  // Relaxed fallback: sleeved booster pack if no bare booster pack exists
-  if (packs.length === 0) {
-    packs = products.filter(
+    // Primary filter: individual booster packs
+    let packs = products.filter(
       (p) =>
         Boolean(p.imageUrl) &&
-        /sleeved booster pack/i.test(p.name) &&
-        !/code card|case|display|art set|lot/i.test(p.name),
+        /booster pack/i.test(p.name) &&
+        !EXCLUDE_PACK_REGEX.test(p.name),
     );
-  }
 
-  // Deduplicate by image URL and prioritize clean standard packs first
-  packs.sort((a, b) => {
-    const aFirstEd = /1st edition|shadowless/i.test(a.name) ? 1 : 0;
-    const bFirstEd = /1st edition|shadowless/i.test(b.name) ? 1 : 0;
-    if (aFirstEd !== bFirstEd) return aFirstEd - bFirstEd;
-    return a.name.length - b.name.length;
-  });
+    // Relaxed fallback: sleeved booster pack if no bare booster pack exists
+    if (packs.length === 0) {
+      packs = products.filter(
+        (p) =>
+          Boolean(p.imageUrl) &&
+          /sleeved booster pack/i.test(p.name) &&
+          !/code card|case|display|art set|lot/i.test(p.name),
+      );
+    }
 
-  const seen = new Set<string>();
-  const items: BoosterArtItem[] = [];
-  for (const p of packs) {
-    if (!p.imageUrl || seen.has(p.imageUrl)) continue;
-    seen.add(p.imageUrl);
-    items.push({
-      name: p.name,
-      imageUrl: upgradeToHighRes(p.imageUrl),
-      fallbackUrl: p.imageUrl,
+    // Deduplicate by image URL and prioritize clean standard packs first
+    packs.sort((a, b) => {
+      const aFirstEd = /1st edition|shadowless/i.test(a.name) ? 1 : 0;
+      const bFirstEd = /1st edition|shadowless/i.test(b.name) ? 1 : 0;
+      if (aFirstEd !== bFirstEd) return aFirstEd - bFirstEd;
+      return a.name.length - b.name.length;
     });
-    if (items.length >= 6) break;
-  }
 
-  return items;
+    const seen = new Set<string>();
+    const items: BoosterArtItem[] = [];
+    for (const p of packs) {
+      if (!p.imageUrl || seen.has(p.imageUrl)) continue;
+      seen.add(p.imageUrl);
+      items.push({
+        name: p.name,
+        imageUrl: upgradeToHighRes(p.imageUrl),
+        fallbackUrl: p.imageUrl,
+      });
+      if (items.length >= 6) break;
+    }
+
+    return { items, ok: true };
+  } catch {
+    return { items: [], ok: false };
+  }
 }
 
 async function lookupTcgdexSetMeta(
@@ -222,24 +248,46 @@ export async function onRequestGet(context: PagesFunctionContext): Promise<Respo
     const categoryOrder = tryJapaneseFirst ? [85, 3] : [3, 85];
 
     let artworks: BoosterArtItem[] = [];
+    let upstreamFailed = false;
 
     for (const categoryId of categoryOrder) {
-      const groups = await getCategoryGroups(categoryId);
+      const { groups, ok: groupsOk } = await getCategoryGroups(categoryId);
+      if (!groupsOk) {
+        upstreamFailed = true;
+        continue;
+      }
       const match = findMatchingGroup(groups, setId, meta.abbr, meta.enName);
       if (match) {
-        artworks = await fetchGroupBoosterArt(categoryId, match.groupId);
+        const { items, ok: productsOk } = await fetchGroupBoosterArt(categoryId, match.groupId);
+        if (!productsOk) {
+          upstreamFailed = true;
+          continue;
+        }
+        artworks = items;
         if (artworks.length > 0) break;
       }
     }
 
-    artCache.set(cacheKey, { data: artworks, expiresAt: Date.now() + CACHE_TTL_MS });
+    if (artworks.length > 0) {
+      setBoundedArtCache(cacheKey, artworks);
+      return jsonResponse(
+        { artworks },
+        200,
+        { 'Cache-Control': 'public, s-maxage=86400, stale-while-revalidate=604800' },
+      );
+    }
 
-    return jsonResponse(
-      { artworks },
-      200,
-      { 'Cache-Control': 'public, s-maxage=86400, stale-while-revalidate=604800' },
-    );
+    if (!upstreamFailed) {
+      setBoundedArtCache(cacheKey, []);
+      return jsonResponse(
+        { artworks: [] },
+        200,
+        { 'Cache-Control': 'public, s-maxage=300' },
+      );
+    }
+
+    return jsonResponse({ artworks: [] }, 200, { 'Cache-Control': 'no-store' });
   } catch {
-    return jsonResponse({ artworks: [] });
+    return jsonResponse({ artworks: [] }, 200, { 'Cache-Control': 'no-store' });
   }
 }

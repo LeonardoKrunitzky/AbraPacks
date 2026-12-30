@@ -21,6 +21,7 @@ interface CollectionBinderBookProps {
   animateOpenOnMount?: boolean;
   closeSignal?: number;
   onInspectCard: (card: PulledCard, fromBinder?: boolean) => void;
+  onOpenComplete?: () => void;
   onCloseComplete: () => void;
 }
 
@@ -243,6 +244,7 @@ export function CollectionBinderBook({
   animateOpenOnMount = true,
   closeSignal = 0,
   onInspectCard,
+  onOpenComplete,
   onCloseComplete,
 }: CollectionBinderBookProps) {
   const isSpread = useIsSpreadViewport();
@@ -255,6 +257,28 @@ export function CollectionBinderBook({
   const turnTimerRef = useRef<number | null>(null);
   const pullTimerRef = useRef<number | null>(null);
   const lastCloseSignalRef = useRef(closeSignal);
+  const onOpenCompleteRef = useRef(onOpenComplete);
+  useEffect(() => {
+    onOpenCompleteRef.current = onOpenComplete;
+  }, [onOpenComplete]);
+
+  const entriesSignature = `${entries.length}:${entries[0]?.key ?? ''}:${entries[entries.length - 1]?.key ?? ''}`;
+  const prevEntriesSigRef = useRef(entriesSignature);
+
+  // Reset pagination and cancel any in-flight page turn when filtered/sorted entries change
+  useEffect(() => {
+    if (prevEntriesSigRef.current === entriesSignature) return;
+    prevEntriesSigRef.current = entriesSignature;
+    if (turnTimerRef.current !== null) {
+      window.clearTimeout(turnTimerRef.current);
+      turnTimerRef.current = null;
+    }
+    const id = window.requestAnimationFrame(() => {
+      setTurnState(null);
+      setSpreadIndex(0);
+    });
+    return () => window.cancelAnimationFrame(id);
+  }, [entriesSignature]);
 
   const cardsPerView = isSpread ? POCKETS_PER_PAGE * 2 : POCKETS_PER_PAGE;
   const totalViews = Math.max(1, Math.ceil(entries.length / cardsPerView));
@@ -268,6 +292,7 @@ export function CollectionBinderBook({
     coverTimerRef.current = window.setTimeout(() => {
       setCoverState('open');
       coverTimerRef.current = null;
+      onOpenCompleteRef.current?.();
     }, 900);
 
     return () => {
@@ -280,28 +305,55 @@ export function CollectionBinderBook({
 
   useEffect(() => {
     return () => {
+      if (coverTimerRef.current !== null) window.clearTimeout(coverTimerRef.current);
       if (turnTimerRef.current !== null) window.clearTimeout(turnTimerRef.current);
       if (pullTimerRef.current !== null) window.clearTimeout(pullTimerRef.current);
     };
   }, []);
 
-  const triggerCloseAndReturn = useCallback(() => {
-    if (coverState !== 'open' || turnState !== null || pullingKey !== null) return;
-    soundEngine.playBinderClose();
-    setCoverState('closing');
+  const triggerCloseAndReturn = useCallback(
+    (force = false) => {
+      if (coverState === 'closing') return;
+      if (!force && (coverState !== 'open' || turnState !== null || pullingKey !== null)) return;
 
-    coverTimerRef.current = window.setTimeout(() => {
-      coverTimerRef.current = null;
-      onCloseComplete();
-    }, 820);
-  }, [coverState, turnState, pullingKey, onCloseComplete]);
+      if (coverTimerRef.current !== null) {
+        window.clearTimeout(coverTimerRef.current);
+        coverTimerRef.current = null;
+      }
+      if (turnTimerRef.current !== null) {
+        window.clearTimeout(turnTimerRef.current);
+        turnTimerRef.current = null;
+      }
+      if (pullTimerRef.current !== null) {
+        window.clearTimeout(pullTimerRef.current);
+        pullTimerRef.current = null;
+      }
+      setTurnState(null);
+      setPullingKey(null);
 
-  // Allow external header "Fechar e Voltar" button to trigger the exact same 3D close animation
+      // If user hit Back while cover was still opening, return immediately
+      if (coverState === 'opening') {
+        onCloseComplete();
+        return;
+      }
+
+      soundEngine.playBinderClose();
+      setCoverState('closing');
+
+      coverTimerRef.current = window.setTimeout(() => {
+        coverTimerRef.current = null;
+        onCloseComplete();
+      }, 820);
+    },
+    [coverState, turnState, pullingKey, onCloseComplete],
+  );
+
+  // Allow external header "Fechar e Voltar" button to trigger the close even mid-animation
   useEffect(() => {
     if (closeSignal !== lastCloseSignalRef.current) {
       lastCloseSignalRef.current = closeSignal;
       const id = window.requestAnimationFrame(() => {
-        triggerCloseAndReturn();
+        triggerCloseAndReturn(true);
       });
       return () => window.cancelAnimationFrame(id);
     }
@@ -351,6 +403,7 @@ export function CollectionBinderBook({
   useEffect(() => {
     if (coverState !== 'open') return;
     const onKeyDown = (e: KeyboardEvent) => {
+      if (document.querySelector('[aria-modal="true"]')) return;
       if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement) return;
       if (e.key === 'ArrowLeft') {
         navigateToView(safeViewIndex - 1);
@@ -580,7 +633,7 @@ export function CollectionBinderBook({
             type="button"
             className="binder-close-cover-btn"
             disabled={coverState !== 'open' || turnState !== null || pullingKey !== null}
-            onClick={triggerCloseAndReturn}
+            onClick={() => triggerCloseAndReturn(false)}
             title="Fechar o fichário e voltar para a estante de coleções"
           >
             <BookLock size={14} />

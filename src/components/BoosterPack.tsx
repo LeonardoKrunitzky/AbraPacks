@@ -51,11 +51,19 @@ export function BoosterPack({
     fetch(
       `/api/booster-art?setId=${encodeURIComponent(expansion.id)}&primaryLang=${encodeURIComponent(expansion.primaryLang)}`,
     )
-      .then((res) => (res.ok ? res.json() : { artworks: [] }))
-      .then((data: { artworks?: BoosterArtItem[] }) => {
+      .then(async (res) => {
+        if (!res.ok) return { ok: false as const, artworks: [] as BoosterArtItem[] };
+        const data = (await res.json()) as { artworks?: BoosterArtItem[] };
+        return {
+          ok: true as const,
+          artworks: Array.isArray(data.artworks) ? data.artworks : [],
+        };
+      })
+      .then(({ ok, artworks: list }) => {
         if (!active) return;
-        const list = Array.isArray(data.artworks) ? data.artworks : [];
-        clientArtCache.set(key, list);
+        if (ok) {
+          clientArtCache.set(key, list);
+        }
         setArtworks(list);
         setArtIndex(0);
         setArtLoadFailed(false);
@@ -69,6 +77,16 @@ export function BoosterPack({
       active = false;
     };
   }, [expansion.id, expansion.primaryLang]);
+
+  // Reset tear strip if pack generation failed and returned to idle sealed state
+  useEffect(() => {
+    if (!isLoading && !isTearing && !isDraggingTear && tearProgress > 0) {
+      const id = window.requestAnimationFrame(() => {
+        setTearProgress(0);
+      });
+      return () => window.cancelAnimationFrame(id);
+    }
+  }, [isLoading, isTearing, isDraggingTear, tearProgress]);
 
   const activeArt = !artLoadFailed && artworks.length > 0 ? artworks[artIndex % artworks.length] : null;
   const activeArtSrc = activeArt ? (useFallbackArtUrl ? activeArt.fallbackUrl : activeArt.imageUrl) : null;

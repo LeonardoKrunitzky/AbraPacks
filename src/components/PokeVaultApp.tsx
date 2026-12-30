@@ -1,7 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { BookOpen, Calendar, ChevronDown, Layers, Shuffle, Volume2, VolumeX } from 'lucide-react';
+import { BookOpen, Calendar, ChevronDown, Layers, RotateCcw, Shuffle, Volume2, VolumeX } from 'lucide-react';
 import type { AppLanguage, ExchangeRates, ExpansionSummary, PulledCard } from '../types/pokemon';
 import { fetchExpansions, generateBoosterPack, languageBadgeLabel } from '../services/tcgdex';
 import { formatBrl, getDefaultExchangeRates, getExchangeRates } from '../services/pricing';
@@ -38,9 +38,12 @@ export function PokeVaultApp() {
   const [selectedSetId, setSelectedSetId] = useState<string>('');
   const [isRandomMode, setIsRandomMode] = useState(true);
   const isRandomModeRef = useRef(true);
-  const [loadedLang, setLoadedLang] = useState<AppLanguage | null>(null);
+  const [retryLoadCount, setRetryLoadCount] = useState(0);
+  const loadKey = `${lang}:${retryLoadCount}`;
+  const [loadedKey, setLoadedKey] = useState<string | null>(null);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
-  const loadingSets = loadedLang !== lang;
+  const [brokenLogoUrl, setBrokenLogoUrl] = useState<string | null>(null);
+  const loadingSets = loadedKey !== loadKey;
 
   useEffect(() => {
     isRandomModeRef.current = isRandomMode;
@@ -50,9 +53,33 @@ export function PokeVaultApp() {
   const [isGeneratingPack, setIsGeneratingPack] = useState(false);
   const [currentPack, setCurrentPack] = useState<PulledCard[]>([]);
   const [currentIsGodPack, setCurrentIsGodPack] = useState(false);
-  const [currentResolvedLang, setCurrentResolvedLang] = useState<AppLanguage>('pt');
-  const [currentUsedFallback, setCurrentUsedFallback] = useState(false);
   const [packSessionKey, setPackSessionKey] = useState(0);
+
+  const isGeneratingRef = useRef(false);
+  const packRequestIdRef = useRef(0);
+  const tearTimerRef = useRef<number | null>(null);
+  const openAnotherTimerRef = useRef<number | null>(null);
+
+  const cancelPendingPackOps = useCallback(() => {
+    packRequestIdRef.current += 1;
+    isGeneratingRef.current = false;
+    setIsGeneratingPack(false);
+    if (tearTimerRef.current !== null) {
+      window.clearTimeout(tearTimerRef.current);
+      tearTimerRef.current = null;
+    }
+    if (openAnotherTimerRef.current !== null) {
+      window.clearTimeout(openAnotherTimerRef.current);
+      openAnotherTimerRef.current = null;
+    }
+  }, []);
+
+  useEffect(() => {
+    return () => {
+      if (tearTimerRef.current !== null) window.clearTimeout(tearTimerRef.current);
+      if (openAnotherTimerRef.current !== null) window.clearTimeout(openAnotherTimerRef.current);
+    };
+  }, []);
 
   const [inspectedCard, setInspectedCard] = useState<PulledCard | null>(null);
   const [inspectedFromBinder, setInspectedFromBinder] = useState(false);
@@ -78,7 +105,7 @@ export function PokeVaultApp() {
     window.scrollTo({ top: 0, behavior: 'smooth' });
   }, []);
 
-  const { entriesList, stats, isSyncingPrices, recordPack, syncPrices, clearVault } = useCollection(rates);
+  const { entriesList, stats, recordPack, clearVault } = useCollection(rates);
 
   useEffect(() => {
     soundEngine.enabled = soundEnabled;
@@ -112,16 +139,17 @@ export function PokeVaultApp() {
       })
       .catch((err) => {
         if (!active) return;
+        setExpansions([]);
         setErrorMsg(err instanceof Error ? err.message : 'Erro ao carregar expansões da API TCGdex.');
       })
       .finally(() => {
-        if (active) setLoadedLang(lang);
+        if (active) setLoadedKey(loadKey);
       });
 
     return () => {
       active = false;
     };
-  }, [lang]);
+  }, [lang, loadKey]);
 
   const selectedExpansion = useMemo(() => {
     return expansions.find((s) => s.id === selectedSetId) ?? expansions[0] ?? null;
@@ -136,29 +164,36 @@ export function PokeVaultApp() {
   }, [selectedExpansion]);
 
   const handleOpenPack = useCallback(async () => {
-    if (!selectedExpansion || isGeneratingPack) return;
+    if (!selectedExpansion || isGeneratingRef.current) return;
 
+    const reqId = ++packRequestIdRef.current;
+    isGeneratingRef.current = true;
     setErrorMsg(null);
     setIsGeneratingPack(true);
 
     try {
       const result = await generateBoosterPack(lang, selectedExpansion.id);
+      if (packRequestIdRef.current !== reqId) return;
+
       const trackedCards = recordPack(result.cards, result.isGodPack);
 
       setCurrentPack(trackedCards);
       setCurrentIsGodPack(result.isGodPack);
-      setCurrentResolvedLang(result.resolvedLang);
-      setCurrentUsedFallback(result.usedFallback);
       setPackSessionKey((k) => k + 1);
+      isGeneratingRef.current = false;
       setIsGeneratingPack(false);
 
       setPackStage('tearing');
       soundEngine.playTear();
 
-      window.setTimeout(() => {
+      tearTimerRef.current = window.setTimeout(() => {
+        tearTimerRef.current = null;
+        if (packRequestIdRef.current !== reqId) return;
         setPackStage('revealed');
       }, 780);
     } catch (err) {
+      if (packRequestIdRef.current !== reqId) return;
+      isGeneratingRef.current = false;
       setIsGeneratingPack(false);
       setPackStage('sealed');
       setErrorMsg(
@@ -167,9 +202,15 @@ export function PokeVaultApp() {
           : 'Não foi possível gerar o booster. Tente outra expansão.',
       );
     }
-  }, [selectedExpansion, isGeneratingPack, lang, recordPack]);
+  }, [selectedExpansion, lang, recordPack]);
 
-  const handleOpenAnother = useCallback(async () => {
+  const handleOpenPackRef = useRef(handleOpenPack);
+  useEffect(() => {
+    handleOpenPackRef.current = handleOpenPack;
+  }, [handleOpenPack]);
+
+  const handleOpenAnother = useCallback(() => {
+    cancelPendingPackOps();
     if (isRandomMode) {
       setSelectedSetId((prev) => pickRandomExpansionId(expansions, prev) ?? prev);
       setPackStage('sealed');
@@ -178,35 +219,43 @@ export function PokeVaultApp() {
     }
 
     setPackStage('sealed');
-    window.setTimeout(() => {
-      void handleOpenPack();
+    openAnotherTimerRef.current = window.setTimeout(() => {
+      openAnotherTimerRef.current = null;
+      void handleOpenPackRef.current();
     }, 120);
-  }, [isRandomMode, expansions, handleOpenPack]);
+  }, [isRandomMode, expansions, cancelPendingPackOps]);
 
-  const handleSelectExpansion = useCallback((id: string) => {
-    setIsRandomMode(false);
-    setSelectedSetId(id);
-    setPackStage('sealed');
-    setErrorMsg(null);
-  }, []);
+  const handleSelectExpansion = useCallback(
+    (id: string) => {
+      cancelPendingPackOps();
+      setIsRandomMode(false);
+      setSelectedSetId(id);
+      setPackStage('sealed');
+      setErrorMsg(null);
+    },
+    [cancelPendingPackOps],
+  );
 
   const handleSelectRandom = useCallback(() => {
+    cancelPendingPackOps();
     setIsRandomMode(true);
     setSelectedSetId((prev) => pickRandomExpansionId(expansions, prev) ?? prev);
     setPackStage('sealed');
     setErrorMsg(null);
-  }, [expansions]);
+  }, [expansions, cancelPendingPackOps]);
 
   const handleBackToPack = useCallback(() => {
+    cancelPendingPackOps();
     if (isRandomMode) {
       setSelectedSetId((prev) => pickRandomExpansionId(expansions, prev) ?? prev);
     }
     setPackStage('sealed');
     setPickerOpen(true);
-  }, [isRandomMode, expansions]);
+  }, [isRandomMode, expansions, cancelPendingPackOps]);
 
   const handleChangeLang = (nextLang: AppLanguage) => {
     if (nextLang === lang) return;
+    cancelPendingPackOps();
     setLang(nextLang);
     setPackStage('sealed');
   };
@@ -274,14 +323,12 @@ export function PokeVaultApp() {
                 <section className="selected-expansion-bar" aria-label="Coleção selecionada">
                   <div className="selected-expansion-info">
                     <div className="selected-expansion-logo-wrap">
-                      {selectedExpansion.logo ? (
+                      {selectedExpansion.logo && brokenLogoUrl !== selectedExpansion.logo ? (
                         <img
                           src={selectedExpansion.logo}
                           alt={selectedExpansion.name}
                           className="selected-expansion-logo"
-                          onError={(e) => {
-                            (e.currentTarget as HTMLImageElement).style.display = 'none';
-                          }}
+                          onError={() => setBrokenLogoUrl(selectedExpansion.logo ?? null)}
                         />
                       ) : (
                         <span className="edition-code-fallback">
@@ -333,6 +380,7 @@ export function PokeVaultApp() {
                       type="button"
                       className="choose-booster-btn"
                       onClick={() => setPickerOpen(true)}
+                      disabled={isGeneratingPack || packStage === 'tearing'}
                     >
                       <Calendar size={16} />
                       <span>Escolher Booster</span>
@@ -342,10 +390,26 @@ export function PokeVaultApp() {
                 </section>
               )}
 
-              {loadingSets || !selectedExpansion ? (
+              {loadingSets ? (
                 <div className="loading-panel">
                   <div className="pokeball-spinner" />
                   <span>Carregando expansões via TCGdex SDK...</span>
+                </div>
+              ) : !selectedExpansion ? (
+                <div className="empty-binder" role="alert">
+                  <h3>Não foi possível carregar as expansões</h3>
+                  <p>Verifique sua conexão com a internet e tente novamente.</p>
+                  <button
+                    type="button"
+                    className="primary-action-btn"
+                    onClick={() => {
+                      setErrorMsg(null);
+                      setRetryLoadCount((c) => c + 1);
+                    }}
+                  >
+                    <RotateCcw size={15} />
+                    <span>Tentar Novamente</span>
+                  </button>
                 </div>
               ) : packStage === 'revealed' ? (
                 <PackRevealStage
@@ -354,9 +418,6 @@ export function PokeVaultApp() {
                   isGodPack={currentIsGodPack}
                   isRandomMode={isRandomMode}
                   expansionName={currentPack[0]?.setName ?? selectedExpansion.name}
-                  preferredLang={lang}
-                  resolvedLang={currentResolvedLang}
-                  usedFallback={currentUsedFallback}
                   rates={rates}
                   onInspectCard={(c) => handleInspectCard(c, false)}
                   onOpenAnother={handleOpenAnother}
@@ -381,10 +442,7 @@ export function PokeVaultApp() {
                 expansions={expansions}
                 stats={stats}
                 rates={rates}
-                isSyncingPrices={isSyncingPrices}
-                onSyncPrices={() => void syncPrices(false)}
                 onInspectCard={handleInspectCard}
-                onClearVault={clearVault}
                 onGoOpenPacks={openPackTab}
               />
             </ErrorBoundary>

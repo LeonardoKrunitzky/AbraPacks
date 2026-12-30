@@ -75,6 +75,8 @@ export function PokemonCard({
 
   const foilClass = `foil-${card.foil}`;
 
+  const isClickable = Boolean(onClick);
+
   return (
     <div
       ref={sceneRef}
@@ -85,15 +87,19 @@ export function PokemonCard({
       onPointerUp={touchTilt ? handlePointerLeave : undefined}
       onPointerCancel={handlePointerLeave}
       onClick={onClick}
-      role="button"
-      tabIndex={0}
-      aria-label={flipped ? `${card.name} (${card.rarity})` : 'Revelar carta'}
-      onKeyDown={(e) => {
-        if (e.key === 'Enter' || e.key === ' ') {
-          e.preventDefault();
-          onClick?.();
-        }
-      }}
+      role={isClickable ? 'button' : undefined}
+      tabIndex={isClickable ? 0 : undefined}
+      aria-label={isClickable ? (flipped ? `${card.name} (${card.rarity})` : 'Revelar carta') : undefined}
+      onKeyDown={
+        isClickable
+          ? (e) => {
+              if (e.key === 'Enter' || e.key === ' ') {
+                e.preventDefault();
+                onClick?.();
+              }
+            }
+          : undefined
+      }
     >
       <div className="poke-card-tilt">
         <div className="poke-card-flipper">

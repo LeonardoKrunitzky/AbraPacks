@@ -6,10 +6,8 @@ import {
   ArrowLeft,
   FolderOpen,
   LayoutGrid,
-  RefreshCw,
   Search,
   Sparkles,
-  Trash2,
   TrendingUp,
 } from 'lucide-react';
 import type {
@@ -34,10 +32,7 @@ interface CollectionBinderProps {
   expansions: ExpansionSummary[];
   stats: CollectionStats;
   rates: ExchangeRates;
-  isSyncingPrices: boolean;
-  onSyncPrices: () => void;
   onInspectCard: (card: PulledCard, fromBinder?: boolean) => void;
-  onClearVault: () => void;
   onGoOpenPacks: () => void;
 }
 
@@ -69,20 +64,18 @@ export function CollectionBinder({
   expansions,
   stats,
   rates,
-  isSyncingPrices,
-  onSyncPrices,
   onInspectCard,
-  onClearVault,
   onGoOpenPacks,
 }: CollectionBinderProps) {
   const [viewMode, setViewMode] = useState<BinderViewMode>('by-set');
   const [activeSetId, setActiveSetId] = useState<string | null>(null);
   const [lastSelectedSetId, setLastSelectedSetId] = useState<string | null>(null);
+  const [animateBinderOpen, setAnimateBinderOpen] = useState(true);
   const [binderCloseSignal, setBinderCloseSignal] = useState(0);
+  const [brokenAlbumLogo, setBrokenAlbumLogo] = useState<string | null>(null);
   const [search, setSearch] = useState('');
   const [filter, setFilter] = useState<FilterKind>('all');
   const [sortBy, setSortBy] = useState<SortKind>('recent');
-  const [confirmClear, setConfirmClear] = useState(false);
 
   const expansionMap = useMemo(() => {
     const map = new Map<string, ExpansionSummary>();
@@ -207,6 +200,7 @@ export function CollectionBinder({
   const handleOpenAlbum = (setId: string) => {
     setLastSelectedSetId(setId);
     setActiveSetId(setId);
+    setAnimateBinderOpen(true);
     setSortBy('number');
     setSearch('');
     setFilter('all');
@@ -251,19 +245,6 @@ export function CollectionBinder({
           </div>
           <div className="vault-value-amount">{formatBrl(stats.totalValueBrl)}</div>
         </div>
-
-        {entries.length > 0 && (
-          <button
-            type="button"
-            className="secondary-action-btn"
-            onClick={onSyncPrices}
-            disabled={isSyncingPrices}
-            title="Atualizar cotações de mercado via TCGdex"
-          >
-            <RefreshCw size={14} className={isSyncingPrices ? 'spin-icon' : ''} />
-            <span>{isSyncingPrices ? 'Atualizando...' : 'Atualizar Preços'}</span>
-          </button>
-        )}
       </div>
 
       <div className="stats-row">
@@ -320,8 +301,13 @@ export function CollectionBinder({
                 </button>
 
                 <div className="album-active-title">
-                  {activeAlbum.logo && (
-                    <img src={activeAlbum.logo} alt="" className="album-active-logo" />
+                  {activeAlbum.logo && brokenAlbumLogo !== activeAlbum.logo && (
+                    <img
+                      src={activeAlbum.logo}
+                      alt=""
+                      className="album-active-logo"
+                      onError={() => setBrokenAlbumLogo(activeAlbum.logo ?? null)}
+                    />
                   )}
                   <div>
                     <h3>{activeAlbum.setName}</h3>
@@ -359,28 +345,6 @@ export function CollectionBinder({
                 </button>
               </div>
             )}
-
-            <div className="binder-mode-right">
-              {!confirmClear ? (
-                <button type="button" className="danger-btn" onClick={() => setConfirmClear(true)}>
-                  <Trash2 size={14} />
-                  <span>Limpar Coleção</span>
-                </button>
-              ) : (
-                <button
-                  type="button"
-                  className="danger-btn"
-                  onClick={() => {
-                    onClearVault();
-                    setActiveSetId(null);
-                    setConfirmClear(false);
-                  }}
-                  onBlur={() => setConfirmClear(false)}
-                >
-                  <span>Confirmar limpeza?</span>
-                </button>
-              )}
-            </div>
           </div>
 
           {/* VIEW 1: ARCADE COVER-FLOW ROULETTE OF ALL MY BINDERS */}
@@ -486,9 +450,10 @@ export function CollectionBinder({
                   totalInSet={activeAlbum.totalInSet}
                   valueBrl={activeAlbum.valueBrl}
                   rates={rates}
-                  animateOpenOnMount={true}
+                  animateOpenOnMount={animateBinderOpen}
                   closeSignal={binderCloseSignal}
                   onInspectCard={onInspectCard}
+                  onOpenComplete={() => setAnimateBinderOpen(false)}
                   onCloseComplete={handleReturnToRoulette}
                 />
               ) : (

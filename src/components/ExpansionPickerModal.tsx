@@ -48,6 +48,7 @@ export function ExpansionPickerModal({
 }: ExpansionPickerModalProps) {
   const [search, setSearch] = useState('');
   const [selectedYear, setSelectedYear] = useState<number | 'all'>('all');
+  const [failedLogos, setFailedLogos] = useState<Set<string>>(() => new Set());
 
   useEffect(() => {
     if (!open) return;
@@ -294,14 +295,21 @@ export function ExpansionPickerModal({
                         >
                           <div className="edition-card-top">
                             <div className="edition-logo-box">
-                              {exp.logo ? (
+                              {exp.logo && !failedLogos.has(exp.logo) ? (
                                 <img
                                   src={exp.logo}
                                   alt=""
                                   className="edition-logo-img"
                                   loading="lazy"
-                                  onError={(e) => {
-                                    (e.currentTarget as HTMLImageElement).style.display = 'none';
+                                  onError={() => {
+                                    const logoUrl = exp.logo;
+                                    if (!logoUrl) return;
+                                    setFailedLogos((prev) => {
+                                      if (prev.has(logoUrl)) return prev;
+                                      const next = new Set(prev);
+                                      next.add(logoUrl);
+                                      return next;
+                                    });
                                   }}
                                 />
                               ) : (

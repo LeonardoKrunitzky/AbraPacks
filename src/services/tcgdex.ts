@@ -461,8 +461,10 @@ export function getSdk(lang: AppLanguage): TCGdex {
 
 async function fetchRawSetList(lang: AppLanguage): Promise<SdkSetResume[]> {
   if (rawSetsListCache[lang]) return rawSetsListCache[lang]!;
-  const list = await getSdk(lang).set.list().catch(() => [] as SdkSetResume[]);
-  rawSetsListCache[lang] = list;
+  const list = await getSdk(lang).set.list();
+  if (list.length > 0) {
+    rawSetsListCache[lang] = list;
+  }
   return list;
 }
 
@@ -508,7 +510,9 @@ async function fetchGlobalSetDates(): Promise<Map<string, GraphqlSetMeta>> {
     } catch {
       // Fall back to prefix-based year estimation if GraphQL is unreachable
     }
-    graphqlMetaCache = map;
+    if (map.size > 0) {
+      graphqlMetaCache = map;
+    }
     graphqlMetaPromise = null;
     return map;
   })();
@@ -617,6 +621,10 @@ export async function fetchExpansions(preferredLang: AppLanguage): Promise<Expan
     return b.totalCards - a.totalCards;
   });
 
+  if (mapped.length === 0) {
+    throw new Error('Nenhuma expansão disponível retornada pela API TCGdex.');
+  }
+
   setsCache[preferredLang] = mapped;
   return mapped;
 }
@@ -647,7 +655,14 @@ async function tryGetRarityPools(lang: AppLanguage, setId: string): Promise<Rari
   }
 
   const sdk = getSdk(lang);
-  const setDetail = await sdk.set.get(setId).catch(() => null);
+  let setDetail: Awaited<ReturnType<typeof sdk.set.get>> | null = null;
+  try {
+    setDetail = await sdk.set.get(setId);
+  } catch {
+    // Do not cache transient network failures
+    return null;
+  }
+
   if (!setDetail || !setDetail.cards || setDetail.cards.length === 0) {
     poolCache.set(cacheKey, null);
     return null;

@@ -140,7 +140,9 @@ export function BinderRoulette({
 
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
-      if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement) return;
+      if (document.querySelector('[aria-modal="true"]')) return;
+      const target = e.target as HTMLElement | null;
+      if (target?.closest('input, textarea, select, [contenteditable="true"]')) return;
       if (e.key === 'ArrowLeft') {
         e.preventDefault();
         step(-1);
@@ -148,6 +150,7 @@ export function BinderRoulette({
         e.preventDefault();
         step(1);
       } else if (e.key === 'Enter' && activeAlbum) {
+        if (target?.closest('button, a, [role="button"]')) return;
         e.preventDefault();
         onSelectAndOpen(activeAlbum.setId);
       }
@@ -307,12 +310,6 @@ export function BinderRoulette({
             ))}
           </div>
         )}
-
-        <span className="stack-slide-hint">
-          {count > 1
-            ? 'Gire a roleta pelas setas, deslize ou clique nas laterais • Clique no fichário central para pegar e abrir'
-            : 'Clique no fichário para pegar da mesa e abrir suas cartas'}
-        </span>
       </div>
     </div>
   );

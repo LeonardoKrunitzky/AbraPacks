@@ -23,35 +23,17 @@ export function LegalFooter() {
   return (
     <>
       <footer className="legal-footer" role="contentinfo" aria-label="Aviso legal e direitos autorais">
-        <div className="legal-footer-top">
-          <span className="legal-badge">
-            <ShieldAlert size={13} />
-            <span>Projeto de Fã • Não Oficial • Sem Fins Lucrativos</span>
-          </span>
-          <button
-            type="button"
-            className="legal-more-btn"
-            onClick={() => setModalOpen(true)}
-          >
-            Ler Aviso Legal Completo (PT / EN)
-          </button>
-        </div>
-
-        <p className="legal-footer-text">
-          Este é um simulador independente feito de fã para fãs, apenas para fins educacionais e de
-          entretenimento, sem monetização ou venda real de produtos. Este projeto{' '}
-          <strong>não é afiliado, endossado, patrocinado ou aprovado</strong> pela Nintendo Co., Ltd.,
-          The Pokémon Company, Creatures Inc. ou GAME FREAK Inc. Pokémon, Pokémon Trading Card Game
-          e todos os nomes, personagens, artes e marcas associadas são propriedade intelectual e marcas
-          registradas de seus respectivos proprietários (© Pokémon / Nintendo / Creatures / GAME FREAK).
-        </p>
-
-        <p className="legal-footer-text legal-footer-text--en">
-          Unofficial, non-commercial fan project. Not affiliated with, endorsed, sponsored, or approved
-          by Nintendo, The Pokémon Company, Creatures Inc., or GAME FREAK Inc. All trademarks, card
-          artwork, and copyrights belong to their respective owners. Card data via TCGdex public API;
-          currency rates via Frankfurter v2.
-        </p>
+        <span className="legal-footer-note">
+          Projeto de fã não oficial • Sem afiliação com Nintendo / Pokémon
+        </span>
+        <span className="legal-footer-dot" aria-hidden="true">·</span>
+        <button
+          type="button"
+          className="legal-more-btn"
+          onClick={() => setModalOpen(true)}
+        >
+          Aviso legal
+        </button>
       </footer>
 
       {modalOpen && (

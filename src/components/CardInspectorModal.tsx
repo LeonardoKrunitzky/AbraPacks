@@ -5,7 +5,7 @@ import { createPortal } from 'react-dom';
 import { Maximize2, RotateCcw, Sparkles, TrendingUp, X, ZoomIn, ZoomOut } from 'lucide-react';
 import type { ExchangeRates, PulledCard } from '../types/pokemon';
 import { foilLabel, languageBadgeLabel } from '../services/tcgdex';
-import { convertPriceToBrl, formatBrl, formatOriginalCurrency } from '../services/pricing';
+import { convertPriceToBrl, formatBrl } from '../services/pricing';
 import { PokemonCard } from './PokemonCard';
 
 interface CardInspectorModalProps {
@@ -270,10 +270,6 @@ function CardZoomLightbox({ card, onClose }: CardZoomLightboxProps) {
           <RotateCcw size={15} />
         </button>
       </div>
-
-      <span className="card-zoom-hint" onClick={(e) => e.stopPropagation()}>
-        Scroll ou pinça para ampliar • Arraste para mover • Duplo clique para alternar zoom
-      </span>
     </div>
   );
 }
@@ -403,14 +399,6 @@ export function CardInspectorModal({ card, rates, fromBinder = false, onClose }:
                   {priceBrl !== null ? formatBrl(priceBrl) : 'Sem cotação disponível'}
                 </div>
               </div>
-
-              {card.price && (
-                <div className="inspector-price-right">
-                  <span className="inspector-price-orig">
-                    {formatOriginalCurrency(card.price.originalAmount, card.price.originalCurrency)}
-                  </span>
-                </div>
-              )}
             </div>
 
             <div className="inspector-meta-grid">
